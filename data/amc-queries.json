@@ -1,7 +1,7 @@
 {
   "file": "amc-queries",
   "schemaVersion": 1,
-  "updatedAt": "2026-12-01T17:26:29.962Z",
+  "updatedAt": "2026-12-07T16:23:38.273Z",
   "updatedBy": "Jamie Grossman",
   "items": [
     {
@@ -1106,6 +1106,213 @@
       "author": ""
     },
     {
+      "id": "ltv-4-purchase",
+      "title": "4-Purchase LTV by Cohort",
+      "type": "LTV Analysis",
+      "summary": "Revenue from each new customer's first 4 brand orders, divided by all new customers, by first-purchase month and category. Compare it to CAC for LTV:CAC.",
+      "description": "Calculates 4-Purchase LTV the way PLTFRM's data lead defines it: total revenue from each customer's first four brand orders, divided by every new customer with at least one order. Customers who never come back stay in the denominator, which keeps the number honest.\n\nIt reads every order of the brand's ASINs in `amazon_retail_purchases`, collapses line items to distinct orders, numbers each customer's orders by date, and keeps orders 1–4. Each customer is assigned to the month of their first order (the cohort) and the category of that first order. The output also shows how many customers reached orders 2, 3 and 4 and the revenue at each step, so you see the repeat curve and not only the final number.\n\nA new customer here is someone whose first brand order falls inside the date range, not Amazon's NTB flag, and organic orders count. That's why it sits under Other rather than NTB analysis.",
+      "howTo": [
+        "Fill in the header: replace `<BRAND NAME>` and `<AMC INSTANCE>` in the comment block.",
+        "Required: in `asin_map`, replace the example rows with every ASIN the brand sells and its reporting category, one `('ASIN', 'Category')` per line, separated by commas. Pull the list from the brand's product report.",
+        "Put any ASIN you can't categorize under `'Unmapped'` instead of leaving it out. Only listed ASINs count, so a missing ASIN can make a repeat customer look new.",
+        "Double any apostrophe inside a category name, e.g. `'Kid''s'`.",
+        "Set the date range in the AMC UI to the longest window you have: 13 months standard, or up to 5 years with Amazon Retail Purchases.",
+        "Run it. Expect several minutes on large brands (about 3.5 minutes for 13 months on a 200-ASIN brand).",
+        "In Excel, drop the first 1–2 cohort months (existing customers look new there) and the most recent 3–4 (not enough time to repeat) before comparing LTV to CAC."
+      ],
+      "requirements": [
+        "Paid feature: Amazon Retail Purchases. The query reads `amazon_retail_purchases`, which comes with that subscription. Check Paid features in the AMC console.",
+        "ASIN-to-category map: You supply it. Every brand ASIN needs a row, or its orders are ignored.",
+        "Date range: Longest available. Short windows understate LTV because customers haven't had time to reach purchase 4.",
+        "Revenue: `unit_price * purchase_units_sold`, gross of returns, before COGS and Amazon fees. It's revenue LTV, not profit.",
+        "Aggregation threshold: AMC drops cohort × category rows under its minimum distinct-user count. Merge small categories or use quarterly cohorts if rows go missing."
+      ],
+      "useCases": [
+        "LTV:CAC by category: Divide each category's 4-Purchase LTV by its CAC from the NTB by Campaign report to see where acquisition spend pays back best.",
+        "Budget priority: Categories with high LTV:CAC (strong first orders or strong repeat) earn more prospecting budget; low ratios point to CAC that's too high for what the customer is worth.",
+        "Repeat curve: The share of customers reaching orders 2, 3 and 4 shows whether a category wins on first-order size or on loyalty, which shapes retargeting and Subscribe & Save pushes.",
+        "Cross-check another LTV source: Compare against the Customer Lifetime Journey report or a data lead's LTV to explain gaps (window length, category assignment, organic vs. ad-driven)."
+      ],
+      "example": {
+        "columns": [
+          "cohort_month",
+          "first_category",
+          "new_customers",
+          "customers_reaching_p2",
+          "customers_reaching_p3",
+          "customers_reaching_p4",
+          "revenue_p1",
+          "revenue_p2",
+          "revenue_p3",
+          "revenue_p4",
+          "revenue_through_4_purchases",
+          "four_purchase_ltv"
+        ],
+        "rows": [
+          [
+            "2026-01-01",
+            "Protein",
+            "4210",
+            "1263",
+            "632",
+            "337",
+            "197045.00",
+            "61875.40",
+            "30330.80",
+            "16173.60",
+            "305424.80",
+            "72.55"
+          ],
+          [
+            "2026-01-01",
+            "Pre-Workout",
+            "1980",
+            "495",
+            "218",
+            "99",
+            "82170.00",
+            "20295.00",
+            "8938.00",
+            "4059.00",
+            "115462.00",
+            "58.31"
+          ],
+          [
+            "2026-02-01",
+            "Protein",
+            "3895",
+            "1130",
+            "545",
+            "292",
+            "183455.00",
+            "54240.00",
+            "26160.00",
+            "14016.00",
+            "277871.00",
+            "71.34"
+          ],
+          [
+            "2026-02-01",
+            "Pre-Workout",
+            "1745",
+            "419",
+            "183",
+            "87",
+            "72417.50",
+            "17179.00",
+            "7503.00",
+            "3567.00",
+            "100666.50",
+            "57.69"
+          ]
+        ],
+        "note": "Illustrative values and categories, not client data. LTV rounded for display."
+      },
+      "tags": [
+        "amazon_retail_purchases",
+        "Paid feature",
+        "LTV",
+        "Cohort",
+        "ASIN map"
+      ],
+      "sql": "-- =====================================================================\n-- 4-PURCHASE LTV BY COHORT AND CATEGORY  |  TEMPLATE FOR ANY BRAND\n-- Brand: <BRAND NAME>        Instance: <AMC INSTANCE>\n-- =====================================================================\n-- HOW TO USE\n--   1. Open the brand's own AMC instance. It needs the Amazon Retail\n--      Purchases paid feature (the amazon_retail_purchases table).\n--   2. Fill in asin_map with EVERY ASIN the brand sells and the category\n--      you want it reported under, one ('ASIN', 'Category') row per ASIN,\n--      separated by commas. Pull the list from the brand's product report.\n--      * Only listed ASINs count. An order of an unlisted ASIN is ignored,\n--        which can make a repeat customer look new.\n--      * Put ASINs you can't categorize under 'Unmapped' rather than\n--        leaving them out.\n--      * Double any apostrophe inside a category name ('Kid''s').\n--   3. Set the date range in the AMC UI. Use the longest window available\n--      (13 months standard; up to 5 years with Amazon Retail Purchases) so\n--      cohorts have time to reach purchase 4.\n--   4. Run. Expect several minutes on large brands.\n--   5. In Excel, drop the first 1-2 cohort months (existing customers look\n--      new there) and the most recent 3-4 (not enough time to repeat)\n--      before comparing LTV to CAC.\n--\n-- DEFINITION (4-Purchase LTV)\n--   revenue from each customer's first 4 brand orders\n--   / ALL new customers with at least 1 brand order\n--   New customer = first brand order inside the date range (not Amazon's\n--   NTB flag). Category = category of that first order.\n--\n-- OUTPUT (one row per cohort month x first-order category)\n--   new_customers                      customers whose first order fell in the month\n--   customers_reaching_p2 / p3 / p4    customers who placed order 2, 3, 4\n--   revenue_p1 ... revenue_p4          revenue from order 1, 2, 3, 4 ($)\n--   revenue_through_4_purchases        sum of the above ($)\n--   four_purchase_ltv                  revenue_through_4_purchases / new_customers\n--\n-- NOTES\n--   * Includes organic orders: every brand order counts, whether or not\n--     the customer saw an ad. Compare to CAC knowing CAC is ad spend only.\n--   * Revenue is unit_price * purchase_units_sold, gross of returns,\n--     before COGS and fees.\n--   * AMC drops rows below its minimum-user threshold; small categories\n--     may need to be merged.\n-- =====================================================================\n\nWITH asin_map AS (\n    -- REQUIRED: replace with the brand's ASINs and categories\n    SELECT asin_code, category\n    FROM (VALUES\n        ('B000000001', 'Category A'),\n        ('B000000002', 'Category A'),\n        ('B000000003', 'Category B'),\n        ('B000000004', 'Unmapped')\n    ) AS t(asin_code, category)\n),\n\n-- Brand line items, one row per order line\nbrand_lines AS (\n    SELECT\n        p.user_id,\n        p.purchase_id,\n        p.purchase_date_utc,\n        p.asin,\n        m.category,\n        p.unit_price * p.purchase_units_sold AS line_revenue\n    FROM amazon_retail_purchases p\n    INNER JOIN asin_map m ON p.asin = m.asin_code\n    WHERE p.user_id IS NOT NULL\n),\n\n-- Collapse to distinct orders per customer\norders AS (\n    SELECT\n        user_id,\n        purchase_id,\n        MIN(purchase_date_utc) AS order_ts,\n        SUM(line_revenue) AS order_revenue\n    FROM brand_lines\n    GROUP BY user_id, purchase_id\n),\n\n-- Rank each customer's orders chronologically, keep first 4\nranked_orders AS (\n    SELECT\n        user_id,\n        order_ts,\n        order_revenue,\n        ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY order_ts, purchase_id) AS purchase_number\n    FROM orders\n),\n\nfirst_four AS (\n    SELECT user_id, order_ts, order_revenue, purchase_number\n    FROM ranked_orders\n    WHERE purchase_number <= 4\n),\n\n-- Category of the first order (highest-revenue line if the order has several)\nfirst_order_category AS (\n    SELECT user_id, category\n    FROM (\n        SELECT\n            l.user_id,\n            l.category,\n            ROW_NUMBER() OVER (PARTITION BY l.user_id ORDER BY l.purchase_date_utc, l.line_revenue DESC) AS line_rank\n        FROM brand_lines l\n    ) x\n    WHERE line_rank = 1\n),\n\n-- One row per customer: cohort month, category, revenue and flags per purchase number\ncustomer_ltv AS (\n    SELECT\n        f.user_id,\n        DATE_TRUNC('MONTH', MIN(f.order_ts)) AS cohort_month,\n        MAX(fc.category) AS first_category,\n        SUM(f.order_revenue) AS rev_through_4,\n        SUM(CASE WHEN f.purchase_number = 1 THEN f.order_revenue ELSE 0 END) AS rev_p1,\n        SUM(CASE WHEN f.purchase_number = 2 THEN f.order_revenue ELSE 0 END) AS rev_p2,\n        SUM(CASE WHEN f.purchase_number = 3 THEN f.order_revenue ELSE 0 END) AS rev_p3,\n        SUM(CASE WHEN f.purchase_number = 4 THEN f.order_revenue ELSE 0 END) AS rev_p4,\n        MAX(CASE WHEN f.purchase_number = 2 THEN 1 ELSE 0 END) AS reached_p2,\n        MAX(CASE WHEN f.purchase_number = 3 THEN 1 ELSE 0 END) AS reached_p3,\n        MAX(CASE WHEN f.purchase_number = 4 THEN 1 ELSE 0 END) AS reached_p4\n    FROM first_four f\n    INNER JOIN first_order_category fc ON f.user_id = fc.user_id\n    GROUP BY f.user_id\n)\n\nSELECT\n    cohort_month,\n    first_category,\n    COUNT(DISTINCT user_id) AS new_customers,\n    SUM(reached_p2) AS customers_reaching_p2,\n    SUM(reached_p3) AS customers_reaching_p3,\n    SUM(reached_p4) AS customers_reaching_p4,\n    SUM(rev_p1) AS revenue_p1,\n    SUM(rev_p2) AS revenue_p2,\n    SUM(rev_p3) AS revenue_p3,\n    SUM(rev_p4) AS revenue_p4,\n    SUM(rev_through_4) AS revenue_through_4_purchases,\n    SUM(rev_through_4) / COUNT(DISTINCT user_id) AS four_purchase_ltv\nFROM customer_ltv\nGROUP BY cohort_month, first_category\n",
+      "createdAt": "2026-10-22T21:44:00.000Z",
+      "updatedAt": "2026-10-22T21:44:00.000Z",
+      "viz": {
+        "defaults": {
+          "group": "first_category",
+          "measure": "ltv",
+          "x": "cohort_month",
+          "chart": "line",
+          "top": "6",
+          "dir": "desc"
+        },
+        "derived": [
+          {
+            "name": "ltv",
+            "label": "4-Purchase LTV",
+            "ratio": [
+              "revenue_through_4_purchases",
+              "new_customers"
+            ],
+            "fmt": "money"
+          },
+          {
+            "name": "p2_rate",
+            "label": "% reaching purchase 2",
+            "ratio": [
+              "customers_reaching_p2",
+              "new_customers"
+            ],
+            "scale": 100,
+            "fmt": "pct"
+          },
+          {
+            "name": "p4_rate",
+            "label": "% reaching purchase 4",
+            "ratio": [
+              "customers_reaching_p4",
+              "new_customers"
+            ],
+            "scale": 100,
+            "fmt": "pct"
+          },
+          {
+            "name": "first_order_value",
+            "label": "First-order revenue per customer",
+            "ratio": [
+              "revenue_p1",
+              "new_customers"
+            ],
+            "fmt": "money"
+          }
+        ],
+        "hide": [
+          "four_purchase_ltv"
+        ],
+        "kpis": [
+          {
+            "label": "New customers",
+            "sum": "new_customers",
+            "fmt": "int"
+          },
+          {
+            "label": "Revenue through 4 purchases",
+            "sum": "revenue_through_4_purchases",
+            "fmt": "money"
+          },
+          {
+            "label": "4-Purchase LTV",
+            "ratio": [
+              "revenue_through_4_purchases",
+              "new_customers"
+            ],
+            "fmt": "money"
+          },
+          {
+            "label": "Reached purchase 2",
+            "ratio": [
+              "customers_reaching_p2",
+              "new_customers"
+            ],
+            "scale": 100,
+            "fmt": "pct"
+          },
+          {
+            "label": "Reached purchase 4",
+            "ratio": [
+              "customers_reaching_p4",
+              "new_customers"
+            ],
+            "scale": 100,
+            "fmt": "pct"
+          }
+        ],
+        "rankBy": "new_customers"
+      },
+      "author": ""
+    },
+    {
       "id": "true-lifetime-ltv",
       "title": "Lifetime LTV by Year Cohort",
       "type": "LTV Analysis",
@@ -1914,9 +2121,242 @@
       "author": "Matan L.",
       "createdAt": "2026-06-10T23:39:16.833Z",
       "updatedAt": "2026-11-20T20:10:45.000Z"
+    },
+    {
+      "id": "ltv-by-entry-asin",
+      "title": "Lifetime LTV by Entry ASIN",
+      "type": "LTV Analysis",
+      "summary": "For each entry ASIN, the lifetime revenue of customers whose first order featured it, across everything they buy from the brand. Shows which products start the most valuable customers.",
+      "description": "Adds up every purchase each customer made of the brand's ASINs across the full Amazon Retail Purchases window, then credits that customer to their entry ASIN: the highest-revenue item in their first order. Each row is an entry ASIN with its customers, lifetime revenue, LTV, units, orders, repeat customers and average active span.\n\nIt reads `amazon_retail_purchases`, so organic and ad-driven purchases both count, including products that were never advertised. Customers whose first purchase falls in the last 3 months are left out, since they haven't had time to buy again.\n\nLTV here keeps growing the longer a customer has been around, so newer ASINs look lower simply because their customers are younger. Check `avg_active_span_days` before comparing ASINs: a short span means the LTV is still building. Customers who also bought before the date range starts are counted from their first purchase inside it, which inflates older ASINs.",
+      "howTo": [
+        "Fill in the header: replace `<BRAND NAME>` and `<AMC INSTANCE>` in the comment block so the saved query is easy to find. These are comments and don't change results.",
+        "Open the brand's own AMC instance. There's no ASIN list to fill in; `amazon_retail_purchases` already holds only that advertiser's ASINs.",
+        "Set the date range in the AMC UI as wide as Amazon Retail Purchases allows, about 5 years. A run over roughly a year gives 1-year value, not lifetime.",
+        "Update the cutoff every run: in `eligible_customers`, change `'2026-09-03'` to today minus 3 months. A run on 2026-12-07 uses `'2026-09-07'`.",
+        "Run, export, and sort in Excel by `avg_lifetime_ltv_usd` (AMC has no ORDER BY in output).",
+        "Before comparing ASINs, leave out ASINs under about 100 customers and compare ASINs with a similar `avg_active_span_days`."
+      ],
+      "requirements": [
+        "Paid feature: Amazon Retail Purchases. The query reads `amazon_retail_purchases`. Check Paid features on the brand's instance before running.",
+        "Table: `amazon_retail_purchases`. Every Amazon purchase of the brand's ASINs, organic and ad-driven.",
+        "Instance: Run it in the brand's own AMC instance.",
+        "Date range: As wide as the subscription allows, about 5 years. A shorter range makes \"lifetime\" mean only that range.",
+        "Cutoff date: Has to be updated by hand each run, to today minus 3 months.",
+        "Aggregation threshold: AMC drops entry ASINs below its minimum distinct-user count. ASINs under about 100 customers are too small to compare.",
+        "Revenue: `unit_price * purchase_units_sold`, gross of returns, before COGS and Amazon fees. Apply margin in Excel for contribution LTV."
+      ],
+      "useCases": [
+        "Contribution margin targets: Multiply each entry ASIN's LTV by its margin to see what a customer who starts on that product is worth.",
+        "Gateway products: Find the entry ASINs whose customers go on to spend the most, and lean prospecting toward them.",
+        "Repeat vs. first-order value: Compare LTV with repeat rate and orders per customer to see whether an ASIN wins on a large first order or on customers coming back.",
+        "Cross-check other LTV views: Compare with 4-Purchase LTV by Cohort and Lifetime LTV by Year Cohort to explain gaps."
+      ],
+      "example": {
+        "columns": [
+          "cohort_scope",
+          "entry_asin",
+          "customers",
+          "lifetime_revenue_usd",
+          "avg_lifetime_ltv_usd",
+          "lifetime_units",
+          "lifetime_purchase_ids",
+          "repeat_customers",
+          "avg_active_span_days"
+        ],
+        "rows": [
+          [
+            "by_entry_asin",
+            "B0EXAMPL01",
+            "18420",
+            "2621166.00",
+            "142.300000",
+            "57102",
+            "45129",
+            "7221",
+            "214.6"
+          ],
+          [
+            "by_entry_asin",
+            "B0EXAMPL02",
+            "9860",
+            "954448.00",
+            "96.800000",
+            "23664",
+            "19326",
+            "3135",
+            "168.2"
+          ],
+          [
+            "by_entry_asin",
+            "B0EXAMPL03",
+            "6210",
+            "735885.00",
+            "118.500000",
+            "17698",
+            "13724",
+            "2242",
+            "190.4"
+          ],
+          [
+            "by_entry_asin",
+            "B0EXAMPL04",
+            "3140",
+            "224196.00",
+            "71.400000",
+            "5338",
+            "4459",
+            "672",
+            "62.3"
+          ],
+          [
+            "by_entry_asin",
+            "B0EXAMPL05",
+            "1280",
+            "263552.00",
+            "205.900000",
+            "5888",
+            "4326",
+            "636",
+            "256.8"
+          ]
+        ]
+      },
+      "tags": [
+        "amazon_retail_purchases",
+        "Paid feature",
+        "LTV",
+        "Entry ASIN"
+      ],
+      "sql": "-- =====================================================================\n-- LIFETIME LTV BY ENTRY ASIN  |  TEMPLATE FOR ANY BRAND\n-- Brand: <BRAND NAME>        Instance: <AMC INSTANCE>\n-- =====================================================================\n-- HOW TO USE\n--   1. Open the brand's own AMC instance. It needs the Amazon Retail\n--      Purchases paid feature (amazon_retail_purchases), which holds every\n--      Amazon purchase of that advertiser's ASINs, so there is no ASIN list\n--      to fill in.\n--   2. Set the date range in the AMC UI as wide as ARP allows (about\n--      5 years). A shorter range makes \"lifetime\" mean only that range.\n--   3. UPDATE PER RUN: change the cutoff date in eligible_customers to\n--      today minus 3 months. Customers whose first purchase is after the\n--      cutoff are left out, because they haven't had time to buy again.\n--   4. Run. Sort in Excel (AMC has no ORDER BY in output).\n--\n-- OUTPUT (one row per entry ASIN)\n--   cohort_scope             always 'by_entry_asin'\n--   entry_asin               highest-revenue ASIN in the customer's first order\n--   customers                customers whose first purchase is before the cutoff\n--   lifetime_revenue_usd     all their purchases in the date range ($)\n--   avg_lifetime_ltv_usd     lifetime_revenue_usd / customers\n--   lifetime_units           units bought\n--   lifetime_purchase_ids    orders placed\n--   repeat_customers         customers with a purchase after their first\n--   avg_active_span_days     days from first to last purchase (avg)\n--\n-- NOTES\n--   * All retail purchases, organic and ad-driven, not ad-attributed only.\n--   * Revenue = unit_price * purchase_units_sold, gross of returns, before\n--     COGS and fees.\n--   * Newer ASINs look lower because their customers have had less time to\n--     buy. Check avg_active_span_days before comparing ASINs.\n-- =====================================================================\n\nWITH\n  customer_lifetime AS (\n    SELECT\n      user_id,\n      MIN(purchase_date_utc) AS first_purchase_ts,\n      MAX(purchase_date_utc) AS last_purchase_ts,\n      SUM(unit_price * purchase_units_sold) AS lifetime_revenue_usd,\n      SUM(purchase_units_sold) AS lifetime_units,\n      COUNT(DISTINCT purchase_id) AS lifetime_purchase_ids\n    FROM\n      amazon_retail_purchases\n    WHERE\n      NOT user_id IS NULL\n    GROUP BY\n      user_id\n  ),\n  eligible_customers AS (\n    SELECT\n      user_id,\n      first_purchase_ts,\n      last_purchase_ts,\n      lifetime_revenue_usd,\n      lifetime_units,\n      lifetime_purchase_ids\n    FROM\n      customer_lifetime\n    WHERE\n      first_purchase_ts < CAST('2026-09-03' AS TIMESTAMP)   -- UPDATE PER RUN: today minus 3 months\n  ),\n  first_purchase_lines AS (\n    SELECT\n      a.user_id,\n      a.asin,\n      a.purchase_id,\n      a.purchase_date_utc,\n      a.unit_price * a.purchase_units_sold AS line_revenue\n    FROM\n      amazon_retail_purchases AS a\n      JOIN eligible_customers AS e ON a.user_id = e.user_id\n      AND a.purchase_date_utc = e.first_purchase_ts\n    WHERE\n      NOT a.asin IS NULL\n  ),\n  entry_asin AS (\n    SELECT\n      user_id,\n      entry_asin\n    FROM\n      (\n        SELECT\n          user_id,\n          asin AS entry_asin,\n          ROW_NUMBER() OVER (\n            PARTITION BY\n              user_id\n            ORDER BY\n              line_revenue DESC,\n              asin\n          ) AS rn\n        FROM\n          first_purchase_lines\n      )\n    WHERE\n      rn = 1\n  )\nSELECT\n  CAST('by_entry_asin' AS VARCHAR) AS cohort_scope,\n  a.entry_asin AS entry_asin,\n  COUNT(e.user_id) AS customers,\n  SUM(e.lifetime_revenue_usd) AS lifetime_revenue_usd,\n  SUM(e.lifetime_revenue_usd) / COUNT(e.user_id) AS avg_lifetime_ltv_usd,\n  SUM(e.lifetime_units) AS lifetime_units,\n  SUM(e.lifetime_purchase_ids) AS lifetime_purchase_ids,\n  SUM(\n    CASE\n      WHEN e.last_purchase_ts > e.first_purchase_ts THEN 1\n      ELSE 0\n    END\n  ) AS repeat_customers,\n  AVG(\n    SECONDS_BETWEEN (e.first_purchase_ts, e.last_purchase_ts)\n  ) / 86400.0 AS avg_active_span_days\nFROM\n  eligible_customers AS e\n  JOIN entry_asin AS a ON e.user_id = a.user_id\nGROUP BY\n  a.entry_asin",
+      "viz": {
+        "defaults": {
+          "group": "entry_asin",
+          "measure": "ltv",
+          "x": "",
+          "chart": "bar",
+          "top": "15",
+          "dir": "desc"
+        },
+        "hide": [
+          "cohort_scope",
+          "avg_lifetime_ltv_usd"
+        ],
+        "derived": [
+          {
+            "name": "ltv",
+            "label": "Lifetime LTV",
+            "ratio": [
+              "lifetime_revenue_usd",
+              "customers"
+            ],
+            "fmt": "money"
+          },
+          {
+            "name": "repeat_rate",
+            "label": "Repeat rate",
+            "ratio": [
+              "repeat_customers",
+              "customers"
+            ],
+            "scale": 100,
+            "fmt": "pct"
+          },
+          {
+            "name": "orders_per_customer",
+            "label": "Orders per customer",
+            "ratio": [
+              "lifetime_purchase_ids",
+              "customers"
+            ],
+            "fmt": "num2"
+          },
+          {
+            "name": "revenue_per_order",
+            "label": "Revenue per order",
+            "ratio": [
+              "lifetime_revenue_usd",
+              "lifetime_purchase_ids"
+            ],
+            "fmt": "money"
+          }
+        ],
+        "labels": {
+          "entry_asin": "Entry ASIN",
+          "lifetime_revenue_usd": "Lifetime revenue",
+          "lifetime_purchase_ids": "Orders",
+          "lifetime_units": "Units",
+          "repeat_customers": "Repeat customers",
+          "avg_active_span_days": "Avg active span (days)"
+        },
+        "formats": {
+          "lifetime_revenue_usd": "money",
+          "avg_active_span_days": "num1"
+        },
+        "agg": {
+          "avg_active_span_days": "avg"
+        },
+        "kpis": [
+          {
+            "label": "Customers",
+            "sum": "customers",
+            "fmt": "int"
+          },
+          {
+            "label": "Lifetime LTV",
+            "ratio": [
+              "lifetime_revenue_usd",
+              "customers"
+            ],
+            "fmt": "money"
+          },
+          {
+            "label": "Lifetime revenue",
+            "sum": "lifetime_revenue_usd",
+            "fmt": "money"
+          },
+          {
+            "label": "Repeat rate",
+            "ratio": [
+              "repeat_customers",
+              "customers"
+            ],
+            "scale": 100,
+            "fmt": "pct"
+          },
+          {
+            "label": "Orders per customer",
+            "ratio": [
+              "lifetime_purchase_ids",
+              "customers"
+            ],
+            "fmt": "num2"
+          },
+          {
+            "label": "Avg active span",
+            "wavg": [
+              "avg_active_span_days",
+              "customers"
+            ],
+            "fmt": "num1",
+            "note": "Days, first to last purchase"
+          }
+        ]
+      },
+      "author": "Jamie G.",
+      "createdAt": "2026-12-07T16:15:00.000Z",
+      "updatedAt": "2026-12-07T16:15:00.000Z"
     }
   ],
   "log": [
+    {
+      "id": "umxdhcdgf8w07",
+      "time": "2026-12-07T16:23:38.271Z",
+      "actor": "Jamie Grossman",
+      "device": "Chrome on Mac",
+      "action": "upload",
+      "target": "amc-queries",
+      "text": "Uploaded amc-queries.json (2 added). Previous version backed up."
+    },
     {
       "id": "umx4yxy08iuq0",
       "time": "2026-12-01T17:26:22.568Z",
