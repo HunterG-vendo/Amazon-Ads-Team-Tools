@@ -1,7 +1,7 @@
 {
   "file": "amc-queries",
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T16:24:28.677Z",
+  "updatedAt": "2026-12-11T18:59:22.611Z",
   "updatedBy": "Jamie Grossman",
   "items": [
     {
@@ -2138,9 +2138,546 @@
       "author": "Jamie G.",
       "createdAt": "2026-12-07T16:15:00.000Z",
       "updatedAt": "2026-12-07T16:15:00.000Z"
+    },
+    {
+      "id": "dsp-placement-served-vs-viewable",
+      "title": "DSP Placement Performance, Served vs Viewable",
+      "type": "Other",
+      "summary": "DSP display performance on Amazon-owned sites by page type and ATF/BTF slot, credited like the DSP console (last touch, clicks first, viewable impressions), with a served-impression version for comparison.",
+      "description": "Shows where DSP display ads ran on Amazon's own properties (amazon.com, the Amazon app, Echo Show, IMDb, Twitch, Goodreads, Fire tablets) and how each placement performed. One row per campaign, site, page category (Product Detail Page, Search Results Page, Homepage, Order Page, Other) and slot position (ATF, BTF, UNKNOWN).\n\nDelivery comes from `dsp_impressions`, with viewable impressions from `dsp_views` and clicks from `dsp_clicks`, joined on the impression's `request_tag`. Sales, purchases, NTB and detail page views come from `amazon_attributed_events_by_conversion_time` (DSP only), using the total columns (promoted + brand halo).\n\nAmazon has already decided which campaign gets each conversion. The query decides which impression inside that campaign gets it, the way the DSP console does: the user's last touch from that campaign in the 14 days before the conversion, clicks first. The `viewable_` columns follow the console's rule that only clicked or MRC-viewable impressions can win. The `served_` columns let any impression win (the pre-2019 rule) for comparison; a big gap between the two means credit was landing on impressions shoppers couldn't see.\n\nEvery DSP impression of the campaign competes, on any supply. A conversion won by a touch outside Amazon-owned display (third-party exchanges, video, Streaming TV) goes on an `OTHER_SUPPLY` row per campaign. A conversion with no qualifying touch goes on an `UNASSIGNED` row, the equivalent of the console's Unallocated. Checked against the console's Inventory report for one month: Amazon store placements came in at 103% of console sales and other supply at 91%.",
+      "howTo": [
+        "Fill in the header: replace `<BRAND NAME>` and `<AMC INSTANCE>` in the comment block so the saved query is easy to find. These are comments and don't change results.",
+        "Open the brand's own AMC instance. There is nothing to fill in.",
+        "Set the date range in the AMC UI to exactly the period you want, for example Nov 1 to 30. Don't add extra days: the query already looks back 14 days before the range for touches.",
+        "If AMC rejects `is_amazon_owned = TRUE`, change it to `is_amazon_owned = 'TRUE'`.",
+        "Run it. If it times out, shorten the date range first.",
+        "Check it: add up `viewable_purchases` across every row, including `OTHER_SUPPLY` and `UNASSIGNED`. It should match total DSP purchases in `amazon_attributed_events_by_conversion_time` for the same range. `served_purchases` should add up to the same total.",
+        "Upload the CSV in Analyze output below. Use the viewable columns when comparing with the console or deciding on bids, and the Alexa toggle to see amazon.com without Echo Show."
+      ],
+      "requirements": [
+        "Paid features: None. Runs on a standard AMC instance.",
+        "Tables: `dsp_impressions`, `dsp_views`, `dsp_clicks` and `amazon_attributed_events_by_conversion_time` (all standard).",
+        "Instance: Run it in the brand's own AMC instance.",
+        "Scope: Placements are broken out for DSP display on Amazon-owned sites (`is_amazon_owned`). Conversions won by third-party, video or Streaming TV touches land in `OTHER_SUPPLY`.",
+        "Attribution: Last touch, clicks first, 14-day lookback, viewable impressions only, as in the DSP console. It can't apply the console's ad-relevance tiebreak, and it dates conversions by purchase rather than by ad interaction, so expect small gaps at the edges of the date range.",
+        "Aggregation threshold: AMC blanks rows under about 100 users, so small IMDb, Twitch and Goodreads rows may be missing and totals run slightly low.",
+        "Runtime: Heavy on large accounts. One month is a good default range."
+      ],
+      "useCases": [
+        "Bid down BTF: Compare served and viewable ROAS by slot. If BTF holds up on served but drops on viewable, a Slot Position = Below bid modifier is justified.",
+        "Pick pages: See whether detail pages, search results or the homepage earn the most per viewable impression, then shift targeting (product targeting for detail pages, keyword or contextual for search) and budget.",
+        "Check viewability cost: vCPM shows what each placement costs per thousand impressions that could be seen. Cheap BTF CPMs often hide the highest vCPM.",
+        "Read Echo Show honestly: Alexa devices collect large credit from frequent impressions to existing customers. Toggle them off to judge amazon.com placements on their own."
+      ],
+      "tags": [
+        "dsp_impressions",
+        "No paid features",
+        "DSP",
+        "Viewability",
+        "Placement"
+      ],
+      "example": {
+        "columns": [
+          "ad_type",
+          "campaign",
+          "placement_site",
+          "page_category",
+          "slot_position",
+          "impressions",
+          "viewable_impressions",
+          "viewability_rate",
+          "clicks",
+          "ctr",
+          "reach",
+          "spend",
+          "cpm",
+          "vcpm",
+          "served_detail_page_views",
+          "served_purchases",
+          "served_sales",
+          "served_ntb_purchases",
+          "served_ntb_sales",
+          "served_roas",
+          "served_ntb_roas",
+          "served_cac",
+          "viewable_detail_page_views",
+          "viewable_purchases",
+          "viewable_sales",
+          "viewable_ntb_purchases",
+          "viewable_ntb_sales",
+          "viewable_roas",
+          "viewable_ntb_roas",
+          "viewable_cac",
+          "click_attributed_purchases"
+        ],
+        "rows": [
+          [
+            "DSP Display",
+            "20260101_PLTFRM_Protein_Conversion_Package_US_",
+            "amazon.com",
+            "Product Detail Page",
+            "ATF",
+            "120000",
+            "78000",
+            "0.650000",
+            "180",
+            "0.001500",
+            "41000",
+            "2400.00",
+            "20.0000",
+            "30.7692",
+            "1425.0000",
+            "190.0000",
+            "7600.00",
+            "98.0000",
+            "3920.00",
+            "3.1667",
+            "1.6333",
+            "24.4898",
+            "1725.0000",
+            "230.0000",
+            "9200.00",
+            "121.0000",
+            "4840.00",
+            "3.8333",
+            "2.0167",
+            "19.8347",
+            "14.0000"
+          ],
+          [
+            "DSP Display",
+            "20260101_PLTFRM_Protein_Conversion_Package_US_",
+            "amazon.com",
+            "Product Detail Page",
+            "BTF",
+            "380000",
+            "9500",
+            "0.025000",
+            "55",
+            "0.000145",
+            "72000",
+            "860.00",
+            "2.2632",
+            "90.5263",
+            "1800.0000",
+            "240.0000",
+            "9300.00",
+            "92.0000",
+            "3565.00",
+            "10.8140",
+            "4.1453",
+            "9.3478",
+            "390.0000",
+            "52.0000",
+            "2000.00",
+            "20.0000",
+            "769.23",
+            "2.3256",
+            "0.8945",
+            "43.0000",
+            "6.0000"
+          ],
+          [
+            "DSP Display",
+            "20260101_PLTFRM_Protein_Conversion_Package_US_",
+            "amazon.com",
+            "Homepage",
+            "ATF",
+            "95000",
+            "41000",
+            "0.431579",
+            "260",
+            "0.002737",
+            "38000",
+            "780.00",
+            "8.2105",
+            "19.0244",
+            "2325.0000",
+            "310.0000",
+            "12100.00",
+            "118.0000",
+            "4605.81",
+            "15.5128",
+            "5.9049",
+            "6.6102",
+            "2662.5000",
+            "355.0000",
+            "13900.00",
+            "140.0000",
+            "5481.69",
+            "17.8205",
+            "7.0278",
+            "5.5714",
+            "30.0000"
+          ],
+          [
+            "DSP Display",
+            "20260101_PLTFRM_Protein_Conversion_Package_US_",
+            "amazon.com",
+            "Homepage",
+            "BTF",
+            "21000",
+            "11000",
+            "0.523810",
+            "120",
+            "0.005714",
+            "14500",
+            "350.00",
+            "16.6667",
+            "31.8182",
+            "285.0000",
+            "38.0000",
+            "1450.00",
+            "9.0000",
+            "343.42",
+            "4.1429",
+            "0.9812",
+            "38.8889",
+            "277.5000",
+            "37.0000",
+            "1400.00",
+            "10.0000",
+            "378.38",
+            "4.0000",
+            "1.0811",
+            "35.0000",
+            "8.0000"
+          ],
+          [
+            "DSP Display",
+            "20260101_PLTFRM_Protein_Conversion_Package_US_",
+            "amazon.com",
+            "Search Results Page",
+            "BTF",
+            "42000",
+            "12500",
+            "0.297619",
+            "48",
+            "0.001143",
+            "21000",
+            "310.00",
+            "7.3810",
+            "24.8000",
+            "1125.0000",
+            "150.0000",
+            "5800.00",
+            "66.0000",
+            "2552.00",
+            "18.7097",
+            "8.2323",
+            "4.6970",
+            "1275.0000",
+            "170.0000",
+            "6600.00",
+            "74.0000",
+            "2872.94",
+            "21.2903",
+            "9.2676",
+            "4.1892",
+            "9.0000"
+          ],
+          [
+            "DSP Display",
+            "20260101_PLTFRM_Protein_Conversion_Package_US_",
+            "Alexa devices (ID: 0000aaaa1111bbbb2222cccc3333dddd)",
+            "Other",
+            "UNKNOWN",
+            "150000",
+            "149200",
+            "0.994667",
+            "10",
+            "0.000067",
+            "9000",
+            "210.00",
+            "1.4000",
+            "1.4075",
+            "3900.0000",
+            "520.0000",
+            "19800.00",
+            "12.0000",
+            "456.92",
+            "94.2857",
+            "2.1758",
+            "17.5000",
+            "3960.0000",
+            "528.0000",
+            "20100.00",
+            "13.0000",
+            "494.89",
+            "95.7143",
+            "2.3566",
+            "16.1538",
+            "0.0000"
+          ],
+          [
+            "DSP Display",
+            "20260101_PLTFRM_Protein_Conversion_Package_US_",
+            "OTHER_SUPPLY",
+            "OTHER_SUPPLY",
+            "OTHER_SUPPLY",
+            "0",
+            "0",
+            "",
+            "0",
+            "",
+            "0",
+            "0.0",
+            "",
+            "",
+            "2200.0",
+            "290.0",
+            "11200.00",
+            "62.0",
+            "2400.00",
+            "",
+            "",
+            "",
+            "2700.0",
+            "360.0",
+            "13900.00",
+            "78.0",
+            "3000.00",
+            "",
+            "",
+            "",
+            "40.0"
+          ],
+          [
+            "DSP Display",
+            "20260101_PLTFRM_Protein_Conversion_Package_US_",
+            "UNASSIGNED",
+            "UNASSIGNED",
+            "UNASSIGNED",
+            "0",
+            "0",
+            "",
+            "0",
+            "",
+            "0",
+            "0.0",
+            "",
+            "",
+            "900.0",
+            "120.0",
+            "4600.00",
+            "26.0",
+            "1000.00",
+            "",
+            "",
+            "",
+            "1200.0",
+            "160.0",
+            "6400.00",
+            "32.0",
+            "1300.00",
+            "",
+            "",
+            "",
+            "0.0"
+          ]
+        ],
+        "note": "Illustrative values and campaign name, not client data. OTHER_SUPPLY and UNASSIGNED rows carry conversions only."
+      },
+      "sql": "-- =====================================================================\n-- DSP PLACEMENT PERFORMANCE, SERVED VS VIEWABLE  |  TEMPLATE FOR ANY BRAND\n-- Brand: <BRAND NAME>        Instance: <AMC INSTANCE>\n-- =====================================================================\n-- HOW TO USE\n--   1. Open the brand's own AMC instance. There is nothing to fill in.\n--   2. Set the date range in the AMC UI to exactly the period you want\n--      (for example Nov 1 to 30). Don't add extra days: the query looks\n--      back 14 days before the range for touches on its own.\n--   3. If AMC rejects is_amazon_owned = TRUE, change it to = 'TRUE'.\n--   4. Run. Sort in Excel (AMC has no ORDER BY in output).\n--\n-- OUTPUT (one row per campaign x site x page category x slot position)\n--   impressions, viewable_impressions, clicks, reach   Amazon-owned display delivery\n--   viewability_rate, ctr                              fractions (0-1)\n--   spend, cpm, vcpm                                   dollars\n--   served_* / viewable_*                              detail page views, purchases,\n--                                                      sales, NTB purchases and sales,\n--                                                      ROAS, NTB ROAS, CAC\n--   click_attributed_purchases                         viewable purchases won by a click\n--   placement_site = OTHER_SUPPLY   conversions won by third-party, video or\n--                                   Streaming TV touches (no spend in this query)\n--   placement_site = UNASSIGNED     conversions with no qualifying touch\n--\n-- CREDIT METHOD (matches the DSP console's rules as closely as AMC allows)\n-- 1. Conversions come from amazon_attributed_events_by_conversion_time (DSP only), grouped by user_id, campaign_id, conversion_event_dt.\n--    Amazon has already decided which campaign gets each conversion; this query only decides which impression inside that campaign gets it.\n-- 2. Lookback: touches from the same user and campaign in the 14 days before the conversion. Touch tables use EXTEND_TIME_WINDOW P14D.\n-- 3. Every DSP impression of the campaign is a candidate touch: all supply, all creative types. Only Amazon-owned display is reported by\n--    placement; a conversion won by any other touch (third-party exchanges, video, Streaming TV) goes on an OTHER_SUPPLY row.\n-- 4. Last touch, clicks first: the conversion goes 100% to the user's last clicked impression in the window; with no click, to the last impression.\n--    viewable_ (console rule since 2019): only clicked or MRC-viewable impressions can win.\n--    served_  (pre-2019 rule, for comparison): any served impression can win.\n-- 5. A conversion with no eligible touch goes on an UNASSIGNED row so totals reconcile.\n-- ROAS uses the total_ attribution columns (promoted + brand halo).\n-- AMC drops output rows under about 100 users, so small placements will not appear.\n-- NOTE: is_amazon_owned is BOOLEAN in the schema, so true is used. If your instance rejects it, use = 'TRUE'.\n-- CHECK: SUM(viewable_purchases) across all rows, including OTHER_SUPPLY and UNASSIGNED, equals total DSP purchases in\n-- amazon_attributed_events_by_conversion_time for the same window. So does SUM(served_purchases).\n-- =====================================================================\nWITH\n  imp AS (\n    SELECT\n      request_tag,\n      user_id,\n      campaign_id,\n      campaign,\n      impression_dt,\n      site AS placement_site,\n      slot_position,\n      CASE\n        WHEN LOWER(page_type) IN (\n          'detail',\n          'abdetail',\n          'incontextdetail',\n          'detailuff',\n          'detailuffmobile'\n        ) THEN 'Product Detail Page'\n        WHEN LOWER(page_type) IN ('search', 'absearch') THEN 'Search Results Page'\n        WHEN LOWER(page_type) IN ('gateway', 'abgateway') THEN 'Homepage'\n        WHEN LOWER(page_type) IN (\n          'orderdetails',\n          'yourorders',\n          'abyourorders',\n          'checkoutthankyou',\n          'abcheckoutthankyou',\n          'thankyou',\n          'packageprogresstracker',\n          'abpackageprogresstracker',\n          'pastpurchases'\n        ) THEN 'Order Page'\n        ELSE 'Other'\n      END AS page_category,\n      -- in_scope = Amazon-owned display: the placements this report breaks out\n      CASE\n        WHEN creative_category = 'Display'\n        AND is_amazon_owned = TRUE THEN 1\n        ELSE 0\n      END AS in_scope,\n      impressions,\n      total_cost\n    FROM\n      TABLE (\n        EXTEND_TIME_WINDOW ('dsp_impressions', 'P14D', 'P0D')\n      )\n    WHERE\n      impressions > 0\n  ),\n  views AS (\n    SELECT\n      impression_id,\n      MAX(viewable_impressions) AS viewable_impressions\n    FROM\n      TABLE (EXTEND_TIME_WINDOW ('dsp_views', 'P14D', 'P0D'))\n    GROUP BY\n      impression_id\n  ),\n  clk AS (\n    SELECT\n      request_tag,\n      SUM(clicks) AS clicks\n    FROM\n      TABLE (EXTEND_TIME_WINDOW ('dsp_clicks', 'P14D', 'P0D'))\n    WHERE\n      clicks > 0\n    GROUP BY\n      request_tag\n  ),\n  imp_v AS (\n    SELECT\n      i.request_tag,\n      i.user_id,\n      i.campaign_id,\n      i.campaign,\n      i.impression_dt,\n      i.placement_site,\n      i.slot_position,\n      i.page_category,\n      i.in_scope,\n      i.impressions,\n      i.total_cost,\n      COALESCE(v.viewable_impressions, 0) AS viewable_impressions,\n      COALESCE(c.clicks, 0) AS clicks\n    FROM\n      imp i\n      LEFT JOIN views v ON i.request_tag = v.impression_id\n      LEFT JOIN clk c ON i.request_tag = c.request_tag\n  ),\n  delivery AS (\n    SELECT\n      campaign,\n      placement_site,\n      page_category,\n      slot_position,\n      SUM(impressions) AS impressions,\n      SUM(viewable_impressions) AS viewable_impressions,\n      SUM(clicks) AS clicks,\n      COUNT(DISTINCT user_id) AS reach,\n      SUM(total_cost) / 100000 AS spend\n    FROM\n      imp_v\n    WHERE\n      in_scope = 1\n      AND SECONDS_BETWEEN (\n        BUILT_IN_PARAMETER ('TIME_WINDOW_START'),\n        impression_dt\n      ) >= 0\n    GROUP BY\n      campaign,\n      placement_site,\n      page_category,\n      slot_position\n  ),\n  conv AS (\n    SELECT\n      user_id,\n      campaign_id,\n      conversion_event_dt,\n      SUM(total_detail_page_view) AS dpv,\n      SUM(total_purchases) AS purchases,\n      SUM(total_product_sales) AS sales,\n      SUM(new_to_brand_total_purchases) AS ntb_purchases,\n      SUM(new_to_brand_total_product_sales) AS ntb_sales\n    FROM\n      amazon_attributed_events_by_conversion_time\n    WHERE\n      ad_product_type IS NULL\n    GROUP BY\n      user_id,\n      campaign_id,\n      conversion_event_dt\n  ),\n  conv_keyed AS (\n    SELECT\n      ROW_NUMBER() OVER (\n        ORDER BY\n          user_id,\n          campaign_id,\n          conversion_event_dt\n      ) AS conv_key,\n      user_id,\n      campaign_id,\n      conversion_event_dt,\n      dpv,\n      purchases,\n      sales,\n      ntb_purchases,\n      ntb_sales\n    FROM\n      conv\n  ),\n  touches AS (\n    SELECT\n      c.conv_key,\n      i.request_tag,\n      i.impression_dt,\n      i.campaign,\n      CASE\n        WHEN i.in_scope = 1 THEN i.placement_site\n        ELSE 'OTHER_SUPPLY'\n      END AS placement_site,\n      CASE\n        WHEN i.in_scope = 1 THEN i.page_category\n        ELSE 'OTHER_SUPPLY'\n      END AS page_category,\n      CASE\n        WHEN i.in_scope = 1 THEN i.slot_position\n        ELSE 'OTHER_SUPPLY'\n      END AS slot_position,\n      CASE\n        WHEN i.clicks > 0 THEN 1\n        ELSE 0\n      END AS is_click_touch,\n      CASE\n        WHEN i.viewable_impressions > 0 THEN 1\n        ELSE 0\n      END AS is_viewable_touch\n    FROM\n      conv_keyed c\n      JOIN imp_v i ON c.user_id = i.user_id\n      AND c.campaign_id = i.campaign_id\n    WHERE\n      SECONDS_BETWEEN (i.impression_dt, c.conversion_event_dt) >= 0\n      AND SECONDS_BETWEEN (i.impression_dt, c.conversion_event_dt) < 1209600\n  ),\n  touch_counts AS (\n    SELECT\n      conv_key,\n      COUNT(1) AS n_served,\n      SUM(is_click_touch) AS n_click,\n      SUM(is_viewable_touch) AS n_viewable\n    FROM\n      touches\n    GROUP BY\n      conv_key\n  ),\n  -- Last touch, clicks first. rn_served ranks every touch; rn_viewable puts clicked\n  -- and viewable touches ahead of non-viewable ones, so rank 1 is the console's winner.\n  ranked AS (\n    SELECT\n      conv_key,\n      campaign,\n      placement_site,\n      page_category,\n      slot_position,\n      is_click_touch,\n      is_viewable_touch,\n      ROW_NUMBER() OVER (\n        PARTITION BY\n          conv_key\n        ORDER BY\n          is_click_touch DESC,\n          impression_dt DESC,\n          request_tag\n      ) AS rn_served,\n      ROW_NUMBER() OVER (\n        PARTITION BY\n          conv_key\n        ORDER BY\n          is_click_touch DESC,\n          is_viewable_touch DESC,\n          impression_dt DESC,\n          request_tag\n      ) AS rn_viewable\n    FROM\n      touches\n  ),\n  credit AS (\n    SELECT\n      conv_key,\n      campaign,\n      placement_site,\n      page_category,\n      slot_position,\n      CASE\n        WHEN rn_served = 1 THEN 1.0\n        ELSE 0.0\n      END AS w_served,\n      CASE\n        WHEN rn_viewable = 1\n        AND (\n          is_click_touch = 1\n          OR is_viewable_touch = 1\n        ) THEN 1.0\n        ELSE 0.0\n      END AS w_viewable,\n      is_click_touch AS via_click\n    FROM\n      ranked\n    WHERE\n      rn_served = 1\n      OR rn_viewable = 1\n  ),\n  assigned AS (\n    SELECT\n      w.campaign,\n      w.placement_site,\n      w.page_category,\n      w.slot_position,\n      SUM(w.w_served * c.dpv) AS s_dpv,\n      SUM(w.w_served * c.purchases) AS s_purchases,\n      SUM(w.w_served * c.sales) AS s_sales,\n      SUM(w.w_served * c.ntb_purchases) AS s_ntb_purchases,\n      SUM(w.w_served * c.ntb_sales) AS s_ntb_sales,\n      SUM(w.w_viewable * c.dpv) AS v_dpv,\n      SUM(w.w_viewable * c.purchases) AS v_purchases,\n      SUM(w.w_viewable * c.sales) AS v_sales,\n      SUM(w.w_viewable * c.ntb_purchases) AS v_ntb_purchases,\n      SUM(w.w_viewable * c.ntb_sales) AS v_ntb_sales,\n      SUM(w.w_viewable * w.via_click * c.purchases) AS v_click_purchases\n    FROM\n      credit w\n      JOIN conv_keyed c ON w.conv_key = c.conv_key\n    GROUP BY\n      w.campaign,\n      w.placement_site,\n      w.page_category,\n      w.slot_position\n  ),\n  campaign_names AS (\n    SELECT\n      campaign_id,\n      MAX(campaign) AS campaign\n    FROM\n      imp_v\n    GROUP BY\n      campaign_id\n  ),\n  unassigned AS (\n    SELECT\n      COALESCE(cm.campaign, 'UNASSIGNED') AS campaign,\n      'UNASSIGNED' AS placement_site,\n      'UNASSIGNED' AS page_category,\n      'UNASSIGNED' AS slot_position,\n      SUM(\n        CASE\n          WHEN n.conv_key IS NULL THEN c.dpv\n          ELSE 0\n        END\n      ) AS s_dpv,\n      SUM(\n        CASE\n          WHEN n.conv_key IS NULL THEN c.purchases\n          ELSE 0\n        END\n      ) AS s_purchases,\n      SUM(\n        CASE\n          WHEN n.conv_key IS NULL THEN c.sales\n          ELSE 0\n        END\n      ) AS s_sales,\n      SUM(\n        CASE\n          WHEN n.conv_key IS NULL THEN c.ntb_purchases\n          ELSE 0\n        END\n      ) AS s_ntb_purchases,\n      SUM(\n        CASE\n          WHEN n.conv_key IS NULL THEN c.ntb_sales\n          ELSE 0\n        END\n      ) AS s_ntb_sales,\n      SUM(\n        CASE\n          WHEN n.conv_key IS NULL\n          OR (\n            n.n_click = 0\n            AND n.n_viewable = 0\n          ) THEN c.dpv\n          ELSE 0\n        END\n      ) AS v_dpv,\n      SUM(\n        CASE\n          WHEN n.conv_key IS NULL\n          OR (\n            n.n_click = 0\n            AND n.n_viewable = 0\n          ) THEN c.purchases\n          ELSE 0\n        END\n      ) AS v_purchases,\n      SUM(\n        CASE\n          WHEN n.conv_key IS NULL\n          OR (\n            n.n_click = 0\n            AND n.n_viewable = 0\n          ) THEN c.sales\n          ELSE 0\n        END\n      ) AS v_sales,\n      SUM(\n        CASE\n          WHEN n.conv_key IS NULL\n          OR (\n            n.n_click = 0\n            AND n.n_viewable = 0\n          ) THEN c.ntb_purchases\n          ELSE 0\n        END\n      ) AS v_ntb_purchases,\n      SUM(\n        CASE\n          WHEN n.conv_key IS NULL\n          OR (\n            n.n_click = 0\n            AND n.n_viewable = 0\n          ) THEN c.ntb_sales\n          ELSE 0\n        END\n      ) AS v_ntb_sales,\n      0 AS v_click_purchases\n    FROM\n      conv_keyed c\n      LEFT JOIN touch_counts n ON c.conv_key = n.conv_key\n      LEFT JOIN campaign_names cm ON c.campaign_id = cm.campaign_id\n    GROUP BY\n      COALESCE(cm.campaign, 'UNASSIGNED')\n  ),\n  credit_all AS (\n    SELECT\n      campaign,\n      placement_site,\n      page_category,\n      slot_position,\n      s_dpv,\n      s_purchases,\n      s_sales,\n      s_ntb_purchases,\n      s_ntb_sales,\n      v_dpv,\n      v_purchases,\n      v_sales,\n      v_ntb_purchases,\n      v_ntb_sales,\n      v_click_purchases\n    FROM\n      assigned\n    UNION ALL\n    SELECT\n      campaign,\n      placement_site,\n      page_category,\n      slot_position,\n      s_dpv,\n      s_purchases,\n      s_sales,\n      s_ntb_purchases,\n      s_ntb_sales,\n      v_dpv,\n      v_purchases,\n      v_sales,\n      v_ntb_purchases,\n      v_ntb_sales,\n      v_click_purchases\n    FROM\n      unassigned\n  ),\n  credit_g AS (\n    SELECT\n      campaign,\n      placement_site,\n      page_category,\n      slot_position,\n      SUM(s_dpv) AS s_dpv,\n      SUM(s_purchases) AS s_purchases,\n      SUM(s_sales) AS s_sales,\n      SUM(s_ntb_purchases) AS s_ntb_purchases,\n      SUM(s_ntb_sales) AS s_ntb_sales,\n      SUM(v_dpv) AS v_dpv,\n      SUM(v_purchases) AS v_purchases,\n      SUM(v_sales) AS v_sales,\n      SUM(v_ntb_purchases) AS v_ntb_purchases,\n      SUM(v_ntb_sales) AS v_ntb_sales,\n      SUM(v_click_purchases) AS v_click_purchases\n    FROM\n      credit_all\n    GROUP BY\n      campaign,\n      placement_site,\n      page_category,\n      slot_position\n  ),\n  keys AS (\n    SELECT\n      campaign,\n      placement_site,\n      page_category,\n      slot_position\n    FROM\n      delivery\n    UNION\n    SELECT\n      campaign,\n      placement_site,\n      page_category,\n      slot_position\n    FROM\n      credit_g\n  )\nSELECT\n  'DSP Display' AS ad_type,\n  k.campaign,\n  k.placement_site,\n  k.page_category,\n  k.slot_position,\n  COALESCE(d.impressions, 0) AS impressions,\n  COALESCE(d.viewable_impressions, 0) AS viewable_impressions,\n  COALESCE(d.viewable_impressions, 0) / NULLIF(d.impressions, 0) AS viewability_rate,\n  COALESCE(d.clicks, 0) AS clicks,\n  COALESCE(d.clicks, 0) / NULLIF(d.impressions, 0) AS ctr,\n  COALESCE(d.reach, 0) AS reach,\n  ROUND(COALESCE(d.spend, 0), 2) AS spend,\n  ROUND(\n    COALESCE(d.spend, 0) / NULLIF(d.impressions, 0) * 1000,\n    4\n  ) AS cpm,\n  ROUND(\n    COALESCE(d.spend, 0) / NULLIF(d.viewable_impressions, 0) * 1000,\n    4\n  ) AS vcpm,\n  ROUND(COALESCE(g.s_dpv, 0), 4) AS served_detail_page_views,\n  ROUND(COALESCE(g.s_purchases, 0), 4) AS served_purchases,\n  ROUND(COALESCE(g.s_sales, 0), 2) AS served_sales,\n  ROUND(COALESCE(g.s_ntb_purchases, 0), 4) AS served_ntb_purchases,\n  ROUND(COALESCE(g.s_ntb_sales, 0), 2) AS served_ntb_sales,\n  ROUND(COALESCE(g.s_sales, 0) / NULLIF(d.spend, 0), 4) AS served_roas,\n  ROUND(\n    COALESCE(g.s_ntb_sales, 0) / NULLIF(d.spend, 0),\n    4\n  ) AS served_ntb_roas,\n  ROUND(d.spend / NULLIF(g.s_ntb_purchases, 0), 4) AS served_cac,\n  ROUND(COALESCE(g.v_dpv, 0), 4) AS viewable_detail_page_views,\n  ROUND(COALESCE(g.v_purchases, 0), 4) AS viewable_purchases,\n  ROUND(COALESCE(g.v_sales, 0), 2) AS viewable_sales,\n  ROUND(COALESCE(g.v_ntb_purchases, 0), 4) AS viewable_ntb_purchases,\n  ROUND(COALESCE(g.v_ntb_sales, 0), 2) AS viewable_ntb_sales,\n  ROUND(COALESCE(g.v_sales, 0) / NULLIF(d.spend, 0), 4) AS viewable_roas,\n  ROUND(\n    COALESCE(g.v_ntb_sales, 0) / NULLIF(d.spend, 0),\n    4\n  ) AS viewable_ntb_roas,\n  ROUND(d.spend / NULLIF(g.v_ntb_purchases, 0), 4) AS viewable_cac,\n  ROUND(COALESCE(g.v_click_purchases, 0), 4) AS click_attributed_purchases\nFROM\n  keys k\n  LEFT JOIN delivery d ON k.campaign = d.campaign\n  AND k.placement_site = d.placement_site\n  AND k.page_category = d.page_category\n  AND k.slot_position = d.slot_position\n  LEFT JOIN credit_g g ON k.campaign = g.campaign\n  AND k.placement_site = g.placement_site\n  AND k.page_category = g.page_category\n  AND k.slot_position = g.slot_position",
+      "viz": {
+        "defaults": {
+          "group": "placement",
+          "measure": "v_roas",
+          "x": "",
+          "chart": "bar",
+          "top": "15",
+          "dir": "desc"
+        },
+        "filter": {
+          "col": "placement_site",
+          "value": "amazon.com",
+          "label": "amazon.com rows only (hide other sites, Other supply and Unassigned)"
+        },
+        "derived": [
+          {
+            "name": "placement",
+            "label": "Page · slot",
+            "concat": [
+              "page_category",
+              "slot_position"
+            ],
+            "sep": " · "
+          },
+          {
+            "name": "v_roas",
+            "label": "Viewable ROAS",
+            "ratio": [
+              "viewable_sales",
+              "spend"
+            ],
+            "fmt": "num2"
+          },
+          {
+            "name": "s_roas",
+            "label": "Served ROAS",
+            "ratio": [
+              "served_sales",
+              "spend"
+            ],
+            "fmt": "num2"
+          },
+          {
+            "name": "v_cac",
+            "label": "Viewable CAC",
+            "ratio": [
+              "spend",
+              "viewable_ntb_purchases"
+            ],
+            "fmt": "money"
+          },
+          {
+            "name": "s_cac",
+            "label": "Served CAC",
+            "ratio": [
+              "spend",
+              "served_ntb_purchases"
+            ],
+            "fmt": "money"
+          },
+          {
+            "name": "view_pct",
+            "label": "Viewable %",
+            "ratio": [
+              "viewable_impressions",
+              "impressions"
+            ],
+            "scale": 100,
+            "fmt": "pct"
+          },
+          {
+            "name": "ctr_pct",
+            "label": "CTR %",
+            "ratio": [
+              "clicks",
+              "impressions"
+            ],
+            "scale": 100,
+            "fmt": "pct"
+          },
+          {
+            "name": "cpm_calc",
+            "label": "CPM",
+            "ratio": [
+              "spend",
+              "impressions"
+            ],
+            "scale": 1000,
+            "fmt": "money"
+          },
+          {
+            "name": "vcpm_calc",
+            "label": "vCPM",
+            "ratio": [
+              "spend",
+              "viewable_impressions"
+            ],
+            "scale": 1000,
+            "fmt": "money"
+          }
+        ],
+        "hide": [
+          "ad_type",
+          "viewability_rate",
+          "ctr",
+          "cpm",
+          "vcpm",
+          "served_roas",
+          "viewable_roas",
+          "served_cac",
+          "viewable_cac",
+          "served_ntb_roas",
+          "viewable_ntb_roas"
+        ],
+        "labels": {
+          "campaign": "Campaign",
+          "placement_site": "Site",
+          "page_category": "Page",
+          "slot_position": "Slot",
+          "spend": "Spend",
+          "served_sales": "Served sales",
+          "viewable_sales": "Viewable sales",
+          "served_purchases": "Served purchases",
+          "viewable_purchases": "Viewable purchases",
+          "served_ntb_purchases": "Served NTB purchases",
+          "viewable_ntb_purchases": "Viewable NTB purchases",
+          "served_ntb_sales": "Served NTB sales",
+          "viewable_ntb_sales": "Viewable NTB sales",
+          "served_detail_page_views": "Served detail page views",
+          "viewable_detail_page_views": "Viewable detail page views",
+          "click_attributed_purchases": "Click purchases (viewable)"
+        },
+        "kpis": [
+          {
+            "label": "Spend",
+            "sum": "spend",
+            "fmt": "money"
+          },
+          {
+            "label": "Viewability",
+            "ratio": [
+              "viewable_impressions",
+              "impressions"
+            ],
+            "scale": 100,
+            "fmt": "pct"
+          },
+          {
+            "label": "ROAS, served",
+            "ratio": [
+              "served_sales",
+              "spend"
+            ],
+            "fmt": "num2",
+            "note": "Any impression can win credit"
+          },
+          {
+            "label": "ROAS, viewable",
+            "ratio": [
+              "viewable_sales",
+              "spend"
+            ],
+            "fmt": "num2",
+            "note": "Console rule: clicks and viewable impressions"
+          },
+          {
+            "label": "CAC, viewable",
+            "ratio": [
+              "spend",
+              "viewable_ntb_purchases"
+            ],
+            "fmt": "money"
+          },
+          {
+            "label": "vCPM",
+            "ratio": [
+              "spend",
+              "viewable_impressions"
+            ],
+            "scale": 1000,
+            "fmt": "money"
+          }
+        ]
+      },
+      "author": "Jamie G.",
+      "createdAt": "2026-12-11T18:56:00.000Z",
+      "updatedAt": "2026-12-11T18:56:00.000Z"
     }
   ],
   "log": [
+    {
+      "id": "umxjco29doewv",
+      "time": "2026-12-11T18:59:22.609Z",
+      "actor": "Jamie Grossman",
+      "device": "Chrome on Mac",
+      "action": "upload",
+      "target": "amc-queries",
+      "text": "Uploaded amc-queries.json (1 added). Previous version backed up."
+    },
     {
       "id": "umxdhddez7moq",
       "time": "2026-12-07T16:24:24.875Z",
