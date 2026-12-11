@@ -1,8 +1,8 @@
 {
   "file": "apps",
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T15:07:03.960Z",
-  "updatedBy": "Ricky G.",
+  "updatedAt": "2026-12-11T19:45:36.570Z",
+  "updatedBy": "Jamie Grossman",
   "items": [
     {
       "id": "t1783026537088",
@@ -89,9 +89,30 @@
         "Reporting",
         "PPC"
       ]
+    },
+    {
+      "id": "t1797018240000",
+      "name": "DSP Flight Planner",
+      "url": "https://claude.ai/artifact/LUjjeP6mFtUqF9FGuKFXFH",
+      "desc": "Upload a DSP unified report to set next month's flight budgets and line item budgets for each advertiser and package, add line items and new orders, then download the allocation workbook for the DSP bulk upload. The Analyzer section scores a unified analysis report by campaign, line item, creative, inventory and device, and queues add, remove, pause or new line suggestions that you approve in the planner.",
+      "author": "Jamie G.",
+      "tags": [
+        "Report Analyzers",
+        "Bulk Optimizations",
+        "DSP"
+      ]
     }
   ],
   "log": [
+    {
+      "id": "umxjebintxz0q",
+      "time": "2026-12-11T19:45:36.569Z",
+      "actor": "Jamie Grossman",
+      "device": "Chrome on Mac",
+      "action": "upload",
+      "target": "apps",
+      "text": "Uploaded apps.json (1 added). Previous version backed up."
+    },
     {
       "id": "umxhoxf1qet72",
       "time": "2026-12-10T15:07:02.126Z",
