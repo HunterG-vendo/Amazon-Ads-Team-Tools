@@ -1,7 +1,7 @@
 {
   "file": "apps",
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T19:45:36.570Z",
+  "updatedAt": "2026-12-11T19:51:29.661Z",
   "updatedBy": "Jamie Grossman",
   "items": [
     {
@@ -89,21 +89,18 @@
         "Reporting",
         "PPC"
       ]
-    },
-    {
-      "id": "t1797018240000",
-      "name": "DSP Flight Planner",
-      "url": "https://claude.ai/artifact/LUjjeP6mFtUqF9FGuKFXFH",
-      "desc": "Upload a DSP unified report to set next month's flight budgets and line item budgets for each advertiser and package, add line items and new orders, then download the allocation workbook for the DSP bulk upload. The Analyzer section scores a unified analysis report by campaign, line item, creative, inventory and device, and queues add, remove, pause or new line suggestions that you approve in the planner.",
-      "author": "Jamie G.",
-      "tags": [
-        "Report Analyzers",
-        "Bulk Optimizations",
-        "DSP"
-      ]
     }
   ],
   "log": [
+    {
+      "id": "umxjeis6ec2l1",
+      "time": "2026-12-11T19:51:15.494Z",
+      "actor": "Jamie Grossman",
+      "device": "Chrome on Mac",
+      "action": "removed",
+      "target": "apps",
+      "text": "Removed \"DSP Flight Planner\" from Apps"
+    },
     {
       "id": "umxjebintxz0q",
       "time": "2026-12-11T19:45:36.569Z",
